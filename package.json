@@ -1,0 +1,62 @@
+{
+  "name": "sony-autobuy",
+  "version": "1.0.0",
+  "description": "索尼商城（sonystyle.com.cn）抢购工程 Skill：接口直连、多账号并发下单、Agent 后台值守、跨平台通知。含 SKILL.md 工作流与可直接运行的工程模板。",
+  "keywords": [
+    "sonystyle",
+    "sony",
+    "autobuy",
+    "skill",
+    "workbuddy",
+    "sony-autobuy"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "os": [
+    "darwin",
+    "linux",
+    "win32"
+  ],
+  "bin": {
+    "sony-autobuy-init": "scripts/init.js",
+    "sony-autobuy-configure": "scripts/configure.js",
+    "sony-autobuy-control": "scripts/control.js",
+    "sony-autobuy-jobs": "scripts/jobs.js",
+    "sony-autobuy-skus": "scripts/fetch-skus.js"
+  },
+  "files": [
+    "SKILL.md",
+    "README.md",
+    "LICENSE",
+    "scripts/",
+    "references/",
+    "assets/project/",
+    "!assets/project/data/.sony-tokens.json",
+    "!assets/project/data/.sony-accounts.json",
+    "!assets/project/data/.mail.json",
+    "!assets/project/data/.address-selection.json",
+    "!assets/project/data/.job.json",
+    "!assets/project/data/.runtime-*.json",
+    "!assets/project/data/.stop-*.flag",
+    "!assets/project/logs/",
+    "!assets/project/node_modules/"
+  ],
+  "scripts": {
+    "pack:check": "node scripts/preflight.js",
+    "test:skus": "node scripts/fetch-skus.js --sku P18067105"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/REPLACE_WITH_YOUR_USERNAME/sony-autobuy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/REPLACE_WITH_YOUR_USERNAME/sony-autobuy/issues"
+  },
+  "homepage": "https://github.com/REPLACE_WITH_YOUR_USERNAME/sony-autobuy#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {}
+}

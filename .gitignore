@@ -1,0 +1,46 @@
+# Skill 包开发期忽略（发布白名单见 package.json 的 files 字段）
+
+# 真实凭证 —— 任何位置都拦掉
+.sony-tokens.json
+.sony-accounts.json
+.mail.json
+.address-selection.json
+.job.json
+**/.sony-tokens.json
+**/.sony-accounts.json
+**/.mail.json
+**/.address-selection.json
+**/.job.json
+
+# 运行时产物
+.runtime-*.json
+.stop-*.flag
+**/.runtime-*.json
+**/.stop-*.flag
+*.tmp
+sony-captured-*.json
+.env
+.env.*
+
+# 日志
+logs/
+*.log
+
+# 依赖与系统垃圾
+node_modules/
+package-lock.json
+.DS_Store
+
+# ─────────────────── 运行实例（与开发工程分离，绝不入库）───────────────────
+# init.js 若在开发工程内被运行，会改用 ../sony-autobuy-instance；
+# 无论实例最终落在哪里，这些目录一律不提交
+sony-autobuy/
+sony-autobuy-instance/
+*-instance/
+/data/
+.sandbox/
+.sandbox-*/
+
+# 打包产物
+*.zip
+*.tgz

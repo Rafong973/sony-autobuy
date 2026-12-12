@@ -1,0 +1,47 @@
+# npm 发布忽略规则（第二道防线；主防线是 package.json 的 files 白名单）
+
+# ─────────── 真实凭证：任何位置都拦掉 ───────────
+# 注意：data/.mail.example.json 等 .example.json 模板必须保留（init.js 依赖）
+.sony-tokens.json
+.sony-accounts.json
+.mail.json
+.address-selection.json
+.job.json
+**/.sony-tokens.json
+**/.sony-accounts.json
+**/.mail.json
+**/.address-selection.json
+**/.job.json
+
+# ─────────── 运行时产物 ───────────
+.runtime-*.json
+.stop-*.flag
+**/.runtime-*.json
+**/.stop-*.flag
+*.tmp
+sony-captured-*.json
+.env
+.env.*
+
+# ─────────── 日志（含账号昵称、订单号、地址码）───────────
+logs/
+*.log
+
+# ─────────── 依赖与系统垃圾 ───────────
+node_modules/
+.DS_Store
+
+# ─────────── 运行实例（与开发工程分离，绝不发布）───────────
+sony-autobuy/
+sony-autobuy-instance/
+*-instance/
+/data/
+.sandbox/
+.sandbox-*/
+
+# ─────────── 开发期文件 ───────────
+.git/
+.gitignore
+.npmignore
+*.zip
+*.tgz

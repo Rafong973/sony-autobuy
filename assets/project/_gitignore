@@ -1,0 +1,17 @@
+data/.sony-tokens.json
+data/.sony-accounts.json
+data/.address-selection.json
+data/.job.json
+data/.runtime-*.json
+data/.stop-*.flag
+data/*.tmp
+logs/*.log
+node_modules/
+.DS_Store
+
+# 邮件凭证（含授权码，不入库）
+data/.mail.json
+
+# 浏览器抓 token 临时文件（正常应在 /tmp，双保险）
+sony-captured-*.json
+*.tmp
