@@ -16,7 +16,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
+// 数据目录：实例里本文件在 src/（上一级的 data/）；模板扁平时同级 data/。
+function resolveDataDir() {
+  // 目录名判定，不依赖目录是否存在：
+  //   实例  → 本文件在 src/，数据在 ../data/
+  //   模板  → 本文件在工程根（扁平），数据在 ./data/
+  return path.basename(__dirname) === 'src'
+    ? path.join(__dirname, '..', 'data')
+    : path.join(__dirname, 'data');
+}
+const DATA_DIR = resolveDataDir();
 const SELECTION_FILE = process.env.SONY_ADDRESS_FILE || path.join(DATA_DIR, '.address-selection.json');
 
 function loadAll() {
@@ -54,6 +63,5 @@ module.exports = {
     writeAll(clean);
     return clean;
   },
-  all() { return loadAll(); },
-  exists() { return fs.existsSync(SELECTION_FILE); }
+  all() { return loadAll(); }
 };

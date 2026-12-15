@@ -1,0 +1,5 @@
+{
+  "_说明": "收货地址选择模板。init.js 会把它复制成 data/.address-selection.json。键是 accounts 里的账号 name，值是该账号下单时使用的 addressCode。不填的账号回退到站点默认地址。",
+  "账号A": "请填写该账号的 addressCode",
+  "账号B": "请填写该账号的 addressCode"
+}

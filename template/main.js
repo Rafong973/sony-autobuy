@@ -24,7 +24,7 @@
  *       停止用 control.js stop（写停止标志，进程 1s 内优雅退出）
  *   pm2 start ecosystem.config.js --env prod（可选：仅需跨会话/重启后长期值守时用）
  *
- * 模式：CART 加购物车 | SETTLE 锁结算单（默认）| ORDER 自动提交待支付订单。
+ * 模式：SETTLE 锁结算单（默认）| ORDER 自动提交待支付订单。
  *       支付必须本人完成，脚本不会也无法代付。
  *
  * 安全：浏览器页面与本脚本共用 refresh_token，任一方刷新都会使另一方失效，勿同时运行。
@@ -33,11 +33,42 @@
 'use strict';
 
 const fs = require('node:fs');
+const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { CFG, ENV } = require('../config');
-const accounts = require('./accounts');
-const addresses = require('./addresses');
-const mail = require('./mail');
+
+// 配置加载器定位，兼容两种布局：
+//   - 实例：本文件被 init.js 落在 src/index.js，配置在 ../config/
+//   - 模板（Skill 包内）：扁平布局，配置与本文件同级（index.js）
+function loadConfig() {
+  const cands = [
+    path.join(__dirname, '..', 'config', 'index.js'),
+    path.join(__dirname, 'index.js'),
+    path.join(__dirname, 'config', 'index.js')
+  ];
+  for (const c of cands) {
+    if (!fs.existsSync(c)) continue;
+    return require(c);
+  }
+  throw new Error('找不到 config：已尝试 ' + cands.join(' 与 '));
+}
+const { CFG, ENV } = loadConfig();
+
+// 同级模块定位（accounts / addresses / mail），同样兼容两种布局：
+//   - 实例：本文件在 src/，模块在工程根（../accounts.js）
+//   - 模板：扁平布局，模块与本文件同级（./accounts.js）
+function loadLocal(name) {
+  const cands = [
+    path.join(__dirname, '..', name + '.js'),
+    path.join(__dirname, name + '.js')
+  ];
+  for (const c of cands) {
+    if (fs.existsSync(c)) return require(c);
+  }
+  throw new Error('找不到模块 ' + name + '：已尝试 ' + cands.join(' 与 '));
+}
+const accounts = loadLocal('accounts');
+const addresses = loadLocal('addresses');
+const mail = loadLocal('mail');
 
 // ───────────────────────────── 常量 ─────────────────────────────
 const BASE_URL = 'https://nsp-capi.sonystyle.com.cn';
@@ -90,8 +121,8 @@ const intervalArg = Number(opt('interval', ''));
 if (Number.isFinite(intervalArg) && intervalArg > 0) CFG.INTERVAL_MS = intervalArg * 1000;
 else CFG.INTERVAL_MS = CFG.INTERVAL_SEC * 1000;
 CFG.REFRESH_AHEAD_MS = CFG.REFRESH_AHEAD_SEC * 1000;
-if (!['CART', 'SETTLE', 'ORDER'].includes(CFG.MODE)) {
-  console.error('MODE 只能是 CART / SETTLE / ORDER');
+if (!['SETTLE', 'ORDER'].includes(CFG.MODE)) {
+  console.error('MODE 只能是 SETTLE / ORDER');
   process.exit(2);
 }
 
@@ -257,7 +288,6 @@ function mailStartup() {
       ['下单方式', '所有启用账号并发提交'],
       ['模式', CFG.MODE],
       ['轮询间隔', CFG.INTERVAL_MS + 'ms'],
-      ['金额护栏', '¥' + CFG.MAX_PAID_AMOUNT],
       ['进程', process.env.pm_id ? 'pm_id=' + process.env.pm_id : '前台运行'],
       ['启动时间', mail.fmtTime()]
     ],
@@ -391,25 +421,6 @@ function jwtExpMs(token) {
     const payload = JSON.parse(Buffer.from(p, 'base64').toString('utf8'));
     return payload.exp ? Number(payload.exp) * 1000 : 0;
   } catch (e) { return 0; }
-}
-function tokenStatus(accName) {
-  const a = getAccount(accName);
-  const exp = jwtExpMs(a.id_token);
-  return {
-    name: a.name,
-    enabled: a.enabled !== false,
-    env: ENV,
-    nickname: a.nickname || '',
-    customerID: a.customerID || '',
-    hasIdToken: !!a.id_token,
-    hasRefreshToken: !!a.refresh_token,
-    idTokenLen: a.id_token ? a.id_token.length : 0,
-    refreshTokenLen: a.refresh_token ? a.refresh_token.length : 0,
-    idTokenExp: exp ? new Date(exp).toISOString() : null,
-    expiresInMinutes: exp ? Math.round((exp - Date.now()) / 60000) : null,
-    needRefresh: exp ? (exp - Date.now() < CFG.REFRESH_AHEAD_MS) : true,
-    updatedAt: a.updatedAt || null
-  };
 }
 function allTokenStatus() {
   const store = accounts.loadStore();
@@ -669,7 +680,6 @@ function inspectSettlement(code, accName) {
     return {
       addressCode: addr.addressCode || '', contact: addr.contact || '',
       tempOrderCode: order.tempOrderCode || '',
-      invoice: info.tradeInvoice || null,
       paidAmount: Number(info.paidAmount), totalAmount: Number(info.totalAmount || order.totalAmount),
       entries: entries.length,
       title: (entries[0] && entries[0].title) || '',
@@ -688,12 +698,6 @@ function submitOrder(code, accName) {
     return first;
   });
 }
-function addToCart(accName) {
-  const p = buyParams();
-  delete p.oyInterestsFlag; delete p.isGovernmentOrder; delete p.addonPurchaseGoods;
-  return api('POST', '/o2cart/v1/carts/save-by-product', p, { account: accName });
-}
-
 // ───────────────────────────── 主流程（无限高频循环 · 可连续多单）─────────────────────────────
 let stopped = false;
 let ordersPlaced = 0;              // 本进程累计成功次数（所有账号合计）
@@ -712,17 +716,6 @@ async function runOrder(acc, stock) {
   const tag = '[' + name + ']';
   const result = { account: name, ok: false, throttle: false, detail: '' };
   try {
-    if (CFG.MODE === 'CART') {
-      await addToCart(name);
-      const n = bump(name);
-      log('DONE', tag + ' 已加入购物车（该账号 ' + n + ' 次，累计 ' + ordersPlaced + ' 次）');
-      notify(CFG.LABEL + ' ' + name + ' 已加入购物车', '累计 ' + ordersPlaced + ' 次');
-      mailOrderSuccess('加入购物车', '账号 ' + name + ' · 该账号 ' + n + ' 次 · 库存 ' + stock.available, name);
-      result.ok = true;
-      result.detail = '已加购';
-      return result;
-    }
-
     const code = await createSettlement(name);
     log('INFO', tag + ' 结算单已生成：' + code);
 
@@ -748,11 +741,10 @@ async function runOrder(acc, stock) {
 
     const guards = [];
     if (!info.addressCode) guards.push('结算单没有收货地址（请启动前先在索尼商城设置默认地址）');
-    if (CFG.REQUIRE_INVOICE && !info.invoice) guards.push('结算单没有发票信息');
-    if (!Number.isFinite(info.paidAmount) || info.paidAmount <= 0) guards.push('读不到实付金额');
-    else if (info.paidAmount > CFG.MAX_PAID_AMOUNT) {
-      guards.push('实付 ¥' + info.paidAmount + ' 超过上限 ¥' + CFG.MAX_PAID_AMOUNT);
-    }
+    // 不再做金额上限比对：目标商品由 SKU 唯一确定，价格由服务端按 SKU 定价。
+    // 这里只保留「结算单必须能读到有效实付金额」的基本完整性校验——
+    // 读不到金额说明结算单本身没建好，提交上去也是废单。
+    if (!Number.isFinite(info.paidAmount) || info.paidAmount <= 0) guards.push('结算单未返回有效实付金额');
     if (!info.entries) guards.push('结算单没有商品行');
     if (guards.length) {
       log('GUARD', tag + ' 护栏拦截，本次不提交：' + guards.join('；'));
@@ -876,7 +868,7 @@ async function loop() {
 async function main() {
   log('INFO', '启动 · 多账号并发下单 · 无限循环 · 有货即下 · ENV=' + ENV + ' · 商品 ' + CFG.LABEL + '(' + CFG.SKU +
     ') · 模式 ' + CFG.MODE + ' · 间隔 ' + CFG.INTERVAL_MS + 'ms · 风控退避基数 ' + (CFG.ERROR_BACKOFF_SEC || 15) +
-    's · 上限 ¥' + CFG.MAX_PAID_AMOUNT + ' · 账号 [' + accountSummary() + ']' +
+    's · 账号 [' + accountSummary() + ']' +
     (process.env.pm_id ? ' · pm_id=' + process.env.pm_id : ''));
   if (ENV === 'test') log('WARN', '当前为测试环境 ' + CFG.LABEL + '，不是正式购买目标');
   // 启动时把通知能力说清楚，避免用户以为「配了 NOTIFY 却收不到」

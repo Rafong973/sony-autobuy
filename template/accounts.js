@@ -26,7 +26,15 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
+function resolveDataDir() {
+  // 目录名判定，不依赖目录是否存在：
+  //   实例  → 本文件在 src/，数据在 ../data/
+  //   模板  → 本文件在工程根（扁平），数据在 ./data/
+  return path.basename(__dirname) === 'src'
+    ? path.join(__dirname, '..', 'data')
+    : path.join(__dirname, 'data');
+}
+const DATA_DIR = resolveDataDir();
 const ACCOUNTS_FILE = process.env.SONY_ACCOUNTS_FILE || path.join(DATA_DIR, '.sony-accounts.json');
 const LEGACY_FILE = path.join(DATA_DIR, '.sony-tokens.json');
 
@@ -81,7 +89,6 @@ function loadStore() {
 
 module.exports = {
   ACCOUNTS_FILE,
-  LEGACY_FILE,
   loadStore,
   listAccounts() { return loadStore().accounts; },
   listEnabled() { return loadStore().accounts.filter(a => a.enabled !== false); },

@@ -14,6 +14,11 @@
 //   - 用户数据/配置类文件绝不覆盖：config/prod.js、config/test.js、instance.json、
 //     data/.sony-accounts.json、data/.mail.json、logs/*
 // 因此重复运行 init.js 是安全的，不会洗掉凭证和商品配置。
+//
+// 目录布局说明：
+//   Skill 包只允许「根目录 / 二级目录 / 文件」，即模板本身必须落在二级目录下、
+//   且其内部不得再有子目录：template/ 是二级目录，14 个模板文件直接平铺其中。
+//   data/ 与 logs/ 两个目录由本脚本在生成实例时创建（实例在包外，无层级限制）。
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -29,34 +34,43 @@ function opt(name, fallback) {
 const has = name => argv.includes('--' + name);
 
 const SKILL_ROOT = path.resolve(__dirname, '..');
-const TEMPLATE = path.join(SKILL_ROOT, 'assets', 'project');
+const TEMPLATE = path.join(SKILL_ROOT, 'template');
 
-// 判断 dir 是否落在开发工程内部（等于它本身或在它下面）
-function isInside(child, parent) {
-  const rel = path.relative(parent, child);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-}
+const { isInside, resolveWorkdir, cacheRoot } = require('./paths');
 
 function resolveTarget() {
-  if (opt('dir', null)) return path.resolve(opt('dir'));
-  const candidate = path.resolve(process.cwd(), 'sony-autobuy');
-  // 在开发工程里跑 init 时，别把实例生成进发布包
-  if (isInside(candidate, SKILL_ROOT)) {
-    return path.resolve(SKILL_ROOT, '..', 'sony-autobuy-instance');
+  const explicit = opt('dir', null);
+  if (explicit) {
+    const abs = path.resolve(explicit);
+    // 显式指定却落在 Skill 内部：直接拒绝，避免用户以为写进去了其实被改道
+    if (isInside(abs, SKILL_ROOT)) {
+      throw new Error(
+        '目标目录位于 Skill 工程内部，会污染技能包：' + abs +
+        '\n请用 --dir 指定工程外的路径（推荐：' + cacheRoot() + '/instance 或你的项目目录）'
+      );
+    }
+    return abs;
   }
-  return candidate;
+  // 未指定：按统一规则解析，落在 Skill 内会自动改道到缓存目录
+  const r = resolveWorkdir(null);
+  if (r.redirected) {
+    console.log('提示：当前目录在 Skill 工程内，实例将创建到 ' + r.dir + '（避免污染技能包）');
+  }
+  return r.dir;
 }
 
-const TARGET = resolveTarget();
+let TARGET;
+try { TARGET = resolveTarget(); }
+catch (e) { console.error('初始化失败：' + e.message); process.exit(1); }
 
 const PRESERVE = new Set([
-  'config/prod.js',
-  'config/test.js',
+  'prod.js',
+  'test.js',
   'instance.json',
-  'data/.sony-accounts.json',
-  'data/.mail.json',
-  'data/.address-selection.json',
-  'data/.job.json'
+  '.sony-accounts.json',
+  '.mail.json',
+  '.address-selection.json',
+  '.job.json'
 ]);
 
 function walk(src, rel, out) {
@@ -69,13 +83,38 @@ function walk(src, rel, out) {
   }
 }
 
+// 模板文件名 → 实例内相对路径。
+// Skill 包只允许「根/二级/文件」，所以模板文件平铺在 template/ 里（无更深层级）；
+// 实例在 Skill 包外、不受层级限制，故仍按原结构落位到 src/ + config/ + data/。
+//
+// 为什么占位模板以 `_` 开头：npm 打包会剔除以点开头的文件（.gitignore 同理），
+// 所以模板侧统一用 `_` 前缀，复制到实例时再还原成点开头的真实文件名。
+//   _gitignore                       → .gitignore
+//   _mail.example.json               → data/.mail.json（随后 chmod 600）
+//   _address-selection.example.json  → data/.address-selection.json
+//   _sony-accounts.example.json      → data/.sony-accounts.json
+//   main.js                          → src/index.js（脚本主体）
+//   index.js / prod.js / test.js     → config/*
+//   其余 *.js / instance.json        → 工程根
+function toDestName(rel) {
+  if (rel === '_gitignore') return '.gitignore';
+  // 邮件配置是特例：模板直接落成真实配置文件（未填占位值时 mail.js 会当作未配置跳过）
+  if (rel === '_mail.example.json' || rel === '.mail.example.json') return 'data/.mail.json';
+  // 其余占位模板保留 .example.json 后缀，供用户参照填写
+  let m = /^[_.](sony-accounts|address-selection)\.example\.json$/.exec(rel);
+  if (m) return 'data/.' + m[1] + '.example.json';
+  if (rel === 'main.js') return 'src/index.js';
+  if (rel === 'index.js' || rel === 'prod.js' || rel === 'test.js') return 'config/' + rel;
+  return rel;
+}
+
 function main() {
   if (!fs.existsSync(TEMPLATE)) throw new Error('找不到内置工程模板：' + TEMPLATE);
 
-  // 防呆：目标目录不能落在 Skill 开发工程内部，否则运行实例会混进发布包
+  // 最后一道防线：resolveTarget 已处理改道/拒绝，这里再挡一次
   if (isInside(TARGET, SKILL_ROOT)) {
     throw new Error(
-      '目标目录位于 Skill 开发工程内部，会污染发布包：' + TARGET +
+      '目标目录位于 Skill 工程内部，会污染技能包：' + TARGET +
       '\n请用 --dir 指定工程外的路径'
     );
   }
@@ -90,8 +129,8 @@ function main() {
   let copied = 0;
   let preserved = 0;
   for (const rel of files) {
-    // npm 打包会剔除 .gitignore，模板以 _gitignore 存放，复制时还原点开头的文件名
-    const dstRel = rel === '_gitignore' ? '.gitignore' : rel;
+    // npm 打包会剔除以点开头的文件，模板以 _ 或 *.example 形式存放，复制时还原目标名
+    const dstRel = toDestName(rel);
     const dst = path.join(TARGET, dstRel);
     if (PRESERVE.has(dstRel) && fs.existsSync(dst)) { preserved++; continue; }
     fs.mkdirSync(path.dirname(dst), { recursive: true });
@@ -99,11 +138,13 @@ function main() {
     copied++;
   }
 
-  // 邮件配置：不存在则给一份占位模板（用户填好后才发得出邮件）
-  const mailDst = path.join(TARGET, 'data', '.mail.json');
-  if (!fs.existsSync(mailDst)) {
-    fs.copyFileSync(path.join(TEMPLATE, 'data', '.mail.example.json'), mailDst);
-    fs.chmodSync(mailDst, 0o600);
+  // 邮件/账号/地址占位模板已由 toDestName 映射统一落到 data/，
+  // 这里只需把含凭证语义的三个文件收紧权限（600）。
+  for (const name of ['.mail.json', '.sony-accounts.json', '.address-selection.json']) {
+    const p = path.join(TARGET, 'data', name);
+    if (fs.existsSync(p)) {
+      try { fs.chmodSync(p, 0o600); } catch (e) { /* 非 POSIX 忽略 */ }
+    }
   }
 
   // 依赖：已有 nodemailer 就跳过，避免 npm install 触发 safe-delete 守卫
@@ -126,9 +167,9 @@ function main() {
   console.log('  依赖安装：' + install);
   console.log('');
   console.log('下一步：');
-  console.log('  1) 配置商品：node ' + path.join(SKILL_ROOT, 'scripts', 'configure.js') + ' --dir ' + TARGET + ' --sku <SKU> --label <名称> --max-amount <金额>');
+  console.log('  1) 配置商品：node ' + path.join(SKILL_ROOT, 'scripts', 'configure.js') + ' --dir ' + TARGET + ' --sku <SKU> --label <名称>');
   console.log('  2) 登录抓 token（浏览器手动登录，见 SKILL.md）');
-  console.log('  3)（可选）填邮件配置：' + mailDst + ' —— 不填也能抢单，只是没有邮件通知');
+  console.log('  3)（可选）填邮件配置：' + path.join(TARGET, 'data', '.mail.json') + ' —— 不填也能抢单，只是没有邮件通知');
   console.log('  4) 启动：node ' + path.join(SKILL_ROOT, 'scripts', 'control.js') + ' --dir ' + TARGET + ' --env prod daemon（由 Agent 后台任务运行；跨会话长期值守才用 start）');
 }
 

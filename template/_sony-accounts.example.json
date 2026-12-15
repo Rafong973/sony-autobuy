@@ -1,0 +1,16 @@
+{
+  "_说明": "账号凭证模板。init.js 会把它复制成 data/.sony-accounts.json（权限 600）。请在此填入你自己的账号，或删掉本文件改用 SKILL.md 的浏览器登录抓取流程自动生成。本模板不含任何真实凭证。",
+  "defaultAccount": "账号A",
+  "accounts": [
+    {
+      "name": "账号A",
+      "enabled": true,
+      "nickname": "请填写该账号在索尼商城的真实昵称",
+      "customerID": "请填写 customerID",
+      "id_token": "请通过浏览器登录抓取",
+      "refresh_token": "请通过浏览器登录抓取",
+      "access_token": "请通过浏览器登录抓取",
+      "token_type": "bearer"
+    }
+  ]
+}

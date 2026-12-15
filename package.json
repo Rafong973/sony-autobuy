@@ -1,5 +1,5 @@
 {
-  "name": "sony-autobuy",
+  "name": "@rafong/sony-autobuy",
   "version": "1.0.0",
   "description": "索尼商城（sonystyle.com.cn）抢购工程 Skill：接口直连、多账号并发下单、Agent 后台值守、跨平台通知。含 SKILL.md 工作流与可直接运行的工程模板。",
   "keywords": [
@@ -24,7 +24,10 @@
     "sony-autobuy-configure": "scripts/configure.js",
     "sony-autobuy-control": "scripts/control.js",
     "sony-autobuy-jobs": "scripts/jobs.js",
-    "sony-autobuy-skus": "scripts/fetch-skus.js"
+    "sony-autobuy-skus": "scripts/fetch-skus.js",
+    "sony-autobuy-open-browser": "scripts/open-browser.js",
+    "sony-autobuy-wait-login": "scripts/wait-login.js",
+    "sony-autobuy-paths": "scripts/paths.js"
   },
   "files": [
     "SKILL.md",
@@ -32,16 +35,10 @@
     "LICENSE",
     "scripts/",
     "references/",
-    "assets/project/",
-    "!assets/project/data/.sony-tokens.json",
-    "!assets/project/data/.sony-accounts.json",
-    "!assets/project/data/.mail.json",
-    "!assets/project/data/.address-selection.json",
-    "!assets/project/data/.job.json",
-    "!assets/project/data/.runtime-*.json",
-    "!assets/project/data/.stop-*.flag",
-    "!assets/project/logs/",
-    "!assets/project/node_modules/"
+    "template/",
+    "!template/.DS_Store",
+    "!template/node_modules/",
+    "!template/logs/"
   ],
   "scripts": {
     "pack:check": "node scripts/preflight.js",
@@ -49,12 +46,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/REPLACE_WITH_YOUR_USERNAME/sony-autobuy.git"
+    "url": "git+https://github.com/Rafong973/sony-autobuy.git"
   },
   "bugs": {
-    "url": "https://github.com/REPLACE_WITH_YOUR_USERNAME/sony-autobuy/issues"
+    "url": "https://github.com/Rafong973/sony-autobuy/issues"
   },
-  "homepage": "https://github.com/REPLACE_WITH_YOUR_USERNAME/sony-autobuy#readme",
+  "homepage": "https://github.com/Rafong973/sony-autobuy#readme",
   "publishConfig": {
     "access": "public"
   },

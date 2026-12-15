@@ -7,6 +7,8 @@
 //
 // 识别策略：先按 key 名匹配，再按值特征兜底（JWT 三段 / RT- 开头 / AT- 开头），
 // 避免站点把 key 改名后脚本失效。昵称与客户ID 从 id_token 的 JWT payload 解出。
+//
+// 鉴权只需 id_token（Authorization: Bearer），不需要任何额外校验头。
 
 () => {
   const asText = (v) => {

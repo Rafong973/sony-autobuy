@@ -43,7 +43,13 @@ function opt(name, fallback) {
   const i = argv.indexOf('--' + name);
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : fallback;
 }
-const DIR = path.resolve(opt('dir', path.join(process.cwd(), 'sony-autobuy')));
+// 工作目录：显式 --dir > SONY_AUTOBUY_DIR > 默认；落在 Skill 目录内会被自动改道
+const { resolveWorkdir } = require('./paths');
+const _wd = resolveWorkdir(opt('dir', null));
+if (_wd.redirected) {
+  console.error('注意：目标目录在 Skill 工程内（' + _wd.was + '），已自动改到 ' + _wd.dir);
+}
+const DIR = path.resolve(_wd.dir);
 const ENV = String(opt('env', 'prod')).toLowerCase();
 const SELECTIONS = opt('selections', '');
 const QUERY = opt('query', '');

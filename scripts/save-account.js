@@ -28,7 +28,8 @@ function opt(name, fallback) {
 function has(name) { return argv.includes('--' + name); }
 
 // 路径优先级：--accounts > --dir <工作目录> > SONY_AUTOBUY_DIR > ./sony-autobuy
-const WORKDIR = path.resolve(opt('dir', process.env.SONY_AUTOBUY_DIR || path.join(process.cwd(), 'sony-autobuy')));
+const { resolveWorkdir } = require('./paths');
+const WORKDIR = path.resolve(resolveWorkdir(opt('dir', null)).dir);
 const DEFAULT_ACCOUNTS = path.join(WORKDIR, 'data', '.sony-accounts.json');
 const accountsFile = path.resolve(opt('accounts', process.env.SONY_ACCOUNTS_FILE || DEFAULT_ACCOUNTS));
 

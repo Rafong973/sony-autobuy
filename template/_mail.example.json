@@ -1,0 +1,13 @@
+{
+  "_说明": "邮件通知模板。init.js 会把它复制成 data/.mail.json（权限 600）。不填也能抢单，只是收不到邮件通知；填了占位值会被识别为未配置并静默跳过。",
+  "to": "收件邮箱@example.com",
+  "smtp": {
+    "host": "smtp.example.com",
+    "port": 465,
+    "secure": true,
+    "auth": {
+      "user": "发件邮箱@example.com",
+      "pass": "请填写邮箱授权码"
+    }
+  }
+}

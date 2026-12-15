@@ -127,7 +127,6 @@ function buildJob(dir, extra) {
     url: (extra && extra.url) || inst.url || prev.url || '',
     env,
     mode: cfg.MODE || prev.mode || 'SETTLE',
-    maxAmount: Number(cfg.MAX_PAID_AMOUNT) || prev.maxAmount || 0,
     intervalSec: Number(cfg.INTERVAL_SEC) || prev.intervalSec || 2,
     qty: Number(cfg.QTY) || prev.qty || 1,
     accounts,
@@ -140,7 +139,8 @@ function buildJob(dir, extra) {
 
 // ───────────────────────────── 命令实现 ─────────────────────────────
 function cmdSave(opts) {
-  const dir = path.resolve(opts.dir || path.join(process.cwd(), 'sony-autobuy'));
+  const { resolveWorkdir } = require('./paths');
+  const dir = path.resolve(resolveWorkdir(opts.dir || null).dir);
   if (!fs.existsSync(path.join(dir, 'config', 'prod.js'))) {
     return fail('找不到 ' + path.join(dir, 'config', 'prod.js') + '，请先运行 init.js 与 configure.js');
   }

@@ -9,7 +9,7 @@ const baseName = (inst && inst.name) || 'sony-autobuy';
 function makeApp(ENV) {
   return {
     name: baseName + '-' + ENV,
-    script: path.join(root, 'src', 'index.js'),
+    script: path.join(root, 'main.js'),
     cwd: root,
     env: { ENV: ENV, NODE_ENV: ENV, TZ: 'Asia/Shanghai' },
     instances: 1,

@@ -2,13 +2,13 @@
 
 索尼商城（sonystyle.com.cn）抢购工程 —— **接口直连、不依赖浏览器常驻**，支持多账号并发下单、Agent 后台值守（进度可见）、任务配置持久化、跨平台桌面通知与邮件告警。
 
-一套可被 AI Agent 直接读取执行的 Skill（`SKILL.md`）+ 一套可直接运行的抢购工程模板（`assets/project/`）。
+一套可被 AI Agent 直接读取执行的 Skill（`SKILL.md`）+ 一套可直接运行的抢购工程模板（`template/`）。
 
 <p>  
   <img alt="node" src="https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js\&logoColor=white">  
   <img alt="license" src="https://img.shields.io/badge/license-MIT-blue">  
   <img alt="platform" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey">  
-  <img alt="npm" src="https://img.shields.io/npm/v/sony-autobuy">  
+  <img alt="npm" src="https://img.shields.io/npm/v/@rafong/sony-autobuy">  
 </p>
 
 > [!WARNING]  
@@ -23,7 +23,7 @@
 - [环境要求](#环境要求)
 - [脱离 Skill 单独使用](#脱离-skill-单独使用)
 - [命令参考](#命令参考)
-- [三种下单模式](#三种下单模式)
+- [两种下单模式](#两种下单模式)
 - [文件与目录](#文件与目录)
 - [通知](#通知)
 - [安全与隐私](#安全与隐私)
@@ -47,7 +47,7 @@ Agent 会自动完成：抓全部 SKU → 弹列表让你选款 → 登录抓 to
 **方式 A：克隆到 skills 目录**
 
 ```bash
-git clone https://github.com/REPLACE_WITH_YOUR_USERNAME/sony-autobuy.git \
+git clone https://github.com/Rafong973/sony-autobuy.git \
   ~/.workbuddy/skills/sony-autobuy
 ```
 
@@ -64,8 +64,12 @@ ln -s /path/to/sony-autobuy ~/.workbuddy/skills/sony-autobuy
 ├── SKILL.md          ← 入口，Agent 读它
 ├── scripts/          ← 可执行脚本
 ├── references/       ← 接口与排障文档
-└── assets/project/   ← 工程模板（init 时展开）
+└── template/         ← 工程模板（init 时展开）
 ```
+
+> **注**：`template/` 内部**只有文件、没有子目录**。WorkBuddy 的 Skill 包只允许「根目录 / 二级目录 / 文件」——即文件最多出现在根下的一级子目录里，所以模板的 14 个文件全部平铺在 `template/`，由 `init.js` 在生成实例时映射回 `src/`、`config/`、`data/` 的标准布局（**运行实例在 Skill 包外，不受此限制**）。
+>
+> 早期版本曾把模板放在 `assets/project/`，那是三级嵌套（`assets` → `project` → 文件），会被 WorkBuddy 以「目录层级超限」拒绝安装，现已改为 `template/`。升级时把旧的 `assets/` 整个删掉即可。
 
 装完重启 WorkBuddy 或新开一个会话，Agent 就能识别到这个 Skill。
 
@@ -126,7 +130,7 @@ ln -s /path/to/sony-autobuy ~/.workbuddy/skills/sony-autobuy
 **方式一：npm 全局安装**
 
 ```bash
-npm i -g sony-autobuy
+npm i -g @rafong/sony-autobuy
 ```
 
 安装后获得 5 个命令：`sony-autobuy-init` / `sony-autobuy-skus` / `sony-autobuy-configure` / `sony-autobuy-control` / `sony-autobuy-jobs`。
@@ -134,7 +138,7 @@ npm i -g sony-autobuy
 **方式二：直接用仓库里的脚本**
 
 ```bash
-git clone https://github.com/REPLACE_WITH_YOUR_USERNAME/sony-autobuy.git
+git clone https://github.com/Rafong973/sony-autobuy.git
 cd sony-autobuy
 node scripts/init.js --dir ~/sony-run
 ```
@@ -152,19 +156,23 @@ sony-autobuy-skus --url "https://www.sonystyle.com.cn/products/headphone/mdr_3r/
 #    或已知 SKU 直接用
 sony-autobuy-skus --sku P18067105
 
-# 3. 配置目标商品（SKU 与实付金额护栏必填）
+# 3. 配置目标商品（价格随 SKU 由服务端决定，无需填金额）
 sony-autobuy-configure --dir ~/sony-run \
-  --sku P18067105 --label MDR-3R --max-amount 359 --mode SETTLE
+  --sku P18067105 --label MDR-3R --mode SETTLE
 
-# 4. 写入账号凭证：把 data/.sony-accounts.example.json 复制为
-#    ~/sony-run/data/.sony-accounts.json 再填真实值（或装 Skill 让 Agent 浏览器抓取，见 SKILL.md Step 3）
+# 4. 获取登录凭证（二选一）
+#    4a. 推荐：开浏览器手动登录，脚本轮询等待（不需要你回复"好了"）
+sony-autobuy-open-browser                      # 一次性 profile，登录后 token 存进工程目录
+sony-autobuy-wait-login --timeout 600          # 检测到登录就自动返回，退出码 0
+#    4b. 或手填：把 data/.sony-accounts.example.json 复制为
+#        ~/sony-run/data/.sony-accounts.json 再填真实值
 
 # 5. 验证链路（不花钱，SETTLE 模式只锁单不提交）
 sony-autobuy-control --dir ~/sony-run --env prod check
 sony-autobuy-control --dir ~/sony-run token-info
 sony-autobuy-control --dir ~/sony-run --env prod dry-run
 
-# 6. 执行（ORDER 模式才真下单，先确认护栏）
+# 6. 执行（ORDER 模式才真下单，切之前先跑通 SETTLE 验证）
 sony-autobuy-control --dir ~/sony-run --env prod once     # 买一次
 sony-autobuy-control --dir ~/sony-run --env prod daemon   # 或长期值守
 sony-autobuy-control --dir ~/sony-run --env prod state    # 查进度
@@ -204,13 +212,11 @@ sony-autobuy-control --dir ~/sony-run --env prod stop     # 优雅停止
 | 参数                  | 说明                                      |
 | ------------------- | --------------------------------------- |
 | `--dir <路径>`        | 工程目录                                    |
-| `--sku <SKU>`       | **必填**，目标商品 8D 编码（P 开头）                 |
+| `--sku <SKU>`       | **必填**，目标商品 8D 编码（P 开头）。价格随 SKU 由服务端定价    |
 | `--label <名称>`      | 商品名，用于日志与邮件主题                           |
-| `--max-amount <金额>` | **必填**，实付上限（元）。超限拒绝提交                   |
-| `--mode <模式>`       | `CART` / `SETTLE` / `ORDER`，默认 `SETTLE` |
+| `--mode <模式>`       | `SETTLE` / `ORDER`，默认 `SETTLE` |
 | `--interval <秒>`    | 轮询间隔，默认 2，不要低于 1（会触发 WAF 403）           |
 | `--qty <数量>`        | 购买数量，默认 1                               |
-| `--require-invoice` | 要求开票                                    |
 | `--no-notify`       | 关闭桌面弹窗                                  |
 | `--show`            | 只显示当前配置，不修改                             |
 | `--test-sku <SKU>`  | 修改测试环境商品                                |
@@ -252,17 +258,62 @@ sony-autobuy-control --dir ~/sony-run --env prod stop     # 优雅停止
 
 登记表：全局 `~/.sony-autobuy/jobs.json`（跨目录查找），每任务完整配置在 `<工程目录>/data/.job.json`。`SONY_AUTOBUY_HOME` 可覆盖全局目录。
 
-## 三种下单模式
+### `sony-autobuy-open-browser` — 打开登录浏览器
+
+| 参数 | 说明 |
+|---|---|
+| `--url <起始页>` | 默认 `https://login.sonystyle.com.cn/login/`（直接落登录页，省掉从首页点「登录」一步） |
+| `--port <端口>` | CDP 调试端口，默认 `9222` |
+| `--headless` | 无头模式（无图形环境时用）；GPU 禁用参数与 UA 纠正只在此模式下加 |
+| `--no-sandbox` | 关掉 Chromium 自带沙箱。**受沙箱约束的宿主下需要**，脚本会按环境变量自动判断 |
+| `--close` | 关闭浏览器并**删除一次性 profile 目录** |
+
+每次调用都用 `mkdtemp` 建一个临时配置目录，`--close` 时连目录带内容一并删除，**磁盘占用恒为 0**。已在运行时会直接复用，不会多开。
+
+**为什么不留 profile。** 抢购脚本本身**完全不用浏览器**——`main.js` 里零处 puppeteer/CDP 引用，业务请求只靠 `Authorization: Bearer <id_token>`，token 续期直接 POST OIDC 端点走 `grant_type=refresh_token`。浏览器唯一作用是「让用户手动登录一次」，好让 `capture.js` 从 `localStorage` 把 token 读出来写进工程目录。
+
+而 token 有效期决定了这件事的频率：`id_token` 3 小时（脚本提前 120 秒自动刷）、`refresh_token` 约 30 天。**约 30 天才需要一次浏览器**。为此维护持久 profile（未精简 10 MB+、且是崩溃高发源）不划算——真正跑一个月所需的是工程目录里那个 **1.5 KB** 的 `data/.sony-accounts.json`。
+
+对比：
+
+| | 体积 | 说明 |
+|---|---|---|
+| 凭证文件 `data/.sony-accounts.json` | **1.5 KB** | 真正跑抢购所需，含 `id_token` + `refresh_token` |
+| 持久 profile（精简后） | ~340 KB | 旧方案的残留，现已废弃 |
+| 持久 profile（未精简） | 10 MB+ | 旧方案的常态 |
+
+**失败重开能自愈。** 若上次浏览器被强杀、没走 `--close`，遗留的临时目录会在下次启动时自动回收并重建。因为每次都是全新目录，所以不存在「脏 profile 导致下次起不来」这类问题（那曾是本工具最难查的一类 BUG）。
+
+**Chromium 沙箱初始化被拒时自动补 `--no-sandbox`。** 当本命令由受沙箱约束的宿主（WorkBuddy / CI / 部分 IDE 终端）拉起时，Chrome 继承受限权限，自带沙箱起不来会直接 abort，症状是「一打开就崩溃」。脚本会探测环境自动补参数并打印说明；也可显式传参或设 `SONY_AUTOBUY_NO_SANDBOX=1`。在你自己的终端里跑不需要它。
+
+Chrome 的 stderr 会落盘到缓存目录的 `chrome-stderr.log`，启动失败时脚本自动打印尾部几行——判断崩溃原因先看它。
+
+### `sony-autobuy-wait-login` — 轮询等待登录
+
+| 参数 | 说明 |
+|---|---|
+| `--timeout <秒>` | 超时时间，默认 600 |
+| `--interval <秒>` | 轮询间隔，默认 3 |
+| `--json` | 输出 JSON（只含长度，不含 token 明文） |
+| `--file <路径>` | 改为监听凭证文件，而非浏览器 |
+| `--url-pattern <正则>` | 匹配标签页 URL，默认 `sonystyle` |
+
+退出码：`0` 已登录 / `2` 超时 / `3` 连不上浏览器。**事件驱动，不需要用户回复"登录好了"。**
+
+### `sony-autobuy-paths` — 打印路径解析结果
+
+无需参数，输出缓存根目录、Chrome 配置目录、抓取中转目录、CDP 端口与默认工作目录（含是否被改道）。排障时先用它确认路径。
+
+## 两种下单模式
 
 | 模式       | 行为            | 风险          |
 | -------- | ------------- | ----------- |
-| `CART`   | 只加入购物车        | 无           |
 | `SETTLE` | 锁定结算单，**不提交** | 无           |
 | `ORDER`  | 提交真实待支付订单     | **会产生真实订单** |
 
 **脚本不会也无法代付款**，支付始终由你本人完成。
 
-建议流程：先用 `SETTLE` 跑通 `check` → `dry-run`，确认金额护栏与实际结算价一致，再切 `ORDER`。
+建议流程：先用 `SETTLE` 跑通 `check` → `dry-run`，确认结算单能正常生成、地址与商品行无误，再切 `ORDER`。
 
 ## 文件与目录
 
@@ -272,7 +323,7 @@ sony-autobuy-control --dir ~/sony-run --env prod stop     # 优雅停止
 
 |              | 开发工程（本仓库）                                             | 运行实例（init 生成）                    |
 | ------------ | ----------------------------------------------------- | -------------------------------- |
-| 内容           | `SKILL.md`、`scripts/`、`references/`、`assets/project/` | `src/`、`config/`、`data/`、`logs/` |
+| 内容           | `SKILL.md`、`scripts/`、`references/`、`template/` | `src/`、`config/`、`data/`、`logs/` |
 | 有 `SKILL.md` | 有                                                     | 无                                |
 | 有真实凭证        | 无（只有 `*.example.json`）                                | 有                                |
 | 用途           | 定义 Skill、发布 npm/git                                   | 实际跑抢购                            |
@@ -286,7 +337,7 @@ sony-autobuy-control --dir ~/sony-run --env prod stop     # 优雅停止
 ├── src/                    # 核心代码（index.js 主循环、accounts、addresses、mail）
 ├── config/
 │   ├── index.js            # 配置加载器
-│   ├── prod.js             # 正式环境配置（SKU / 模式 / 护栏 / 间隔）
+│   ├── prod.js             # 正式环境配置（SKU / 模式 / 间隔）
 │   └── test.js             # 测试环境配置
 ├── data/                   # 600 权限，存放凭证与状态
 │   ├── .sony-accounts.json      # 账号凭证（自行填写）
@@ -301,6 +352,45 @@ sony-autobuy-control --dir ~/sony-run --env prod stop     # 优雅停止
 └── .gitignore              # 凭证忽略规则（init 自动生成）
 ```
 
+### 缓存目录（与实例分离）
+
+登录用的浏览器配置、token 抓取中转文件都写入**系统缓存目录**，不落在 Skill 目录，也不写进实例：
+
+| 平台 | 默认缓存目录 |
+|---|---|
+| macOS | `~/Library/Caches/sony-autobuy` |
+| Windows | `%LOCALAPPDATA%\sony-autobuy\Cache` |
+| Linux | `$XDG_CACHE_HOME/sony-autobuy`（默认 `~/.cache/sony-autobuy`） |
+
+```
+~/Library/Caches/sony-autobuy/
+├── capture/            # 抓取结果中转（token 明文短暂存放，用完即删）
+├── chrome-stderr.log   # 最近一次 Chrome 的 stderr，排障用
+├── instance/           # 在 Skill 目录内跑 init 时的自动改道目标
+├── .browser.pid        # 由本工具启动的浏览器进程号
+└── .browser-profile.path  # 当前一次性 profile 的临时目录路径
+```
+
+**这里不再有 `chrome-profile/` 了。** 浏览器每次启动都用系统临时目录下的一次性配置（`$TMPDIR/sony-autobuy-login-*`），`--close` 时连目录带内容删除。所以缓存目录里不会长期堆着 Chrome 的 GPUCache、History 那些东西——它们随进程生灭，磁盘占用恒为 0。
+
+覆盖方式：`--cache <dir>` 或环境变量 `SONY_AUTOBUY_CACHE`。
+查看解析结果：`node <SKILL_DIR>/scripts/paths.js`。
+
+**为什么这样分**：Skill 目录是只读语义，写进去升级时会残留脏数据；而账号凭证（`data/.sony-accounts.json`，约 1.5 KB）跟随实例，方便整体备份与迁移。`preflight.js` 第 7 项会检查 Skill 目录内没有 `data/` `logs/` `node_modules/` 等运行时产物。
+
+**模板 → 实例的映射规则**（`init.js` 的 `toDestName()`）：`template/` 是扁平模板，生成实例时按下表还原：
+
+| 模板文件                         | 实例内位置                     | 说明                     |
+| ---------------------------- | ------------------------- | ---------------------- |
+| `main.js`                    | `src/index.js`            | 脚本主体                   |
+| `index.js` / `prod.js` / `test.js` | `config/` 下同名           | 配置加载器与两套环境配置        |
+| `accounts.js` / `addresses.js` / `mail.js` | 工程根            | 与 `src/index.js` 同级解析  |
+| `_gitignore`                 | `.gitignore`              | 点开头文件会被 npm 剔除，故用 `_` 前缀 |
+| `_mail.example.json`         | `data/.mail.json`         | 直接生成配置占位（600 权限）      |
+| `_sony-accounts.example.json`    | `data/.sony-accounts.example.json` | 供参照填写的样例      |
+| `_address-selection.example.json` | `data/.address-selection.example.json` | 同上          |
+| `instance.json` / `ecosystem.config.js` / `package.json` | 工程根 | —                     |
+
 ## 通知
 
 两条**独立通道**，互不依赖，都不配也能抢单。
@@ -313,7 +403,7 @@ sony-autobuy-control --dir ~/sony-run --env prod stop     # 优雅停止
 | Windows | PowerShell Toast（Win10/11）                  | 失败自动回退 `Wscript.Shell` 弹框    |
 | Linux   | `notify-send` + `paplay`                    | 需装 `libnotify-bin`；无桌面环境静默跳过 |
 
-触发场景：加购物车 / 锁定结算单 / 提交订单 / 护栏拦截 / 下单失败。弹窗**异步派发**（`spawn` 不等待），不会拖慢有货瞬间的抢单。
+触发场景：锁定结算单 / 提交订单 / 结算单校验拦截 / 下单失败。弹窗**异步派发**（`spawn` 不等待），不会拖慢有货瞬间的抢单。
 
 **邮件**（可选）：编辑 `data/.mail.json`，`pass` 填 SMTP **授权码**（不是登录密码）。未配置时全部静默跳过。
 
@@ -410,7 +500,7 @@ node scripts/preflight.js
 | 文件 | 内容 | 给谁看 |
 |---|---|---|
 | [`SKILL.md`](./SKILL.md) | **Agent 执行入口**：意图分流、工作流七步、强制交互顺序、失败分支、汇报话术 | Agent / 想深究流程的人 |
-| [`references/finding-sku.md`](./references/finding-sku.md) | 如何抓取全部 SKU、选择与确认价格护栏 | 人 |
+| [`references/finding-sku.md`](./references/finding-sku.md) | 如何抓取全部 SKU、选择与确认具体款式 | 人 |
 | [`references/api-endpoints.md`](./references/api-endpoints.md) | 逆向出的接口、鉴权头、payload、风控特征 | 人 / 二次开发 |
 | [`references/accounts-and-mail.md`](./references/accounts-and-mail.md) | 账号 / 邮件文件格式与通知策略 | 人 |
 | [`references/troubleshooting.md`](./references/troubleshooting.md) | 实测踩坑与排障步骤 | 人 |

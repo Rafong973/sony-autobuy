@@ -47,12 +47,9 @@ code=&grant_type=refresh_token
 | 查库存 | POST | `/o2inv/v1/inv-query/batch/shop-stock` |
 | 查收货地址列表 | GET | `/o2cum/v1/bp-address` |
 | 改结算单收货地址（用户选中地址后，buy-now 生成结算单即调此接口改成选中地址） | PUT | `/o2ckt/v1/order-settlements/modify-address` |
-| 加购物车 | POST | `/o2cart/v1/carts/save-by-product` |
 | 生成结算单（buy-now） | POST | `/o2ckt/v1/order-settlements/buy-now` |
 | 查结算明细 | GET | `/o2ckt/v1/order-settlements/settlement-detail?settlementCode=` |
 | 提交订单 | POST | `/o2ord-b2c/v1/order-settlements/submit-order` |
-| 查订单详情 | GET | `/o2ord-b2c/v1/order-trades/detail/{platformOrderCode}` |
-| 取消订单 | GET | `/o2ord-b2c/v1/order-trades/cancel-order?platformOrderCode=` |
 
 ### 查库存 payload
 
@@ -74,7 +71,7 @@ code=&grant_type=refresh_token
 
 ### 结算明细的关键字段
 
-`tempOrderInfo` 下：`paidAmount`（**实付，护栏看这个，不是 totalAmount**）、`totalAmount`、`tradeAddress.addressCode`、`tradeInvoice`、`tempOrderList[0].tempTradeOrderEntries[]`。
+`tempOrderInfo` 下：`paidAmount`（**实付，日志展示用这个，不是 totalAmount**）、`totalAmount`、`tradeAddress.addressCode`、`tempOrderList[0].tempTradeOrderEntries[]`。
 
 注意 `tradeInvoice` 在刚 buy-now 后恒为 `null`，是页面尚未加载完的中间态，**不能当作硬拦截条件**。
 
@@ -109,7 +106,6 @@ PUT /o2ckt/v1/order-settlements/modify-address
 
 **地址页**：`https://www.sonystyle.com.cn/sonyclub/address.html`（个人中心 → 地址管理）。地址是账号绑定的，多账号场景必须每个账号各自选、各自有地址。
 
-浏览器侧检查脚本 `scripts/check-address.js` 与 `capture.js` 用同一套 token 识别逻辑，在用户登录后的页面里内联注入，返回 `hasDefault` / `count` / 脱敏地址摘要，不返回完整手机号。
 
 ## 风控
 
